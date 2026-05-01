@@ -1,0 +1,4 @@
+# /code/config/.env.development
+# /code/config/.env.production
+node_modules
+# uploads
