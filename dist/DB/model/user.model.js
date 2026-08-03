@@ -4,6 +4,7 @@ exports.UserModel = void 0;
 const mongoose_1 = require("mongoose");
 const enums_1 = require("../../common/enums");
 const securtiy_1 = require("../../common/utils/securtiy");
+const mongoose_2 = require("mongoose");
 const userSchema = new mongoose_1.Schema({
     firstname: { type: String, required: true },
     lastname: { type: String, required: true },
@@ -25,6 +26,7 @@ const userSchema = new mongoose_1.Schema({
     confirmEmail: { type: Date },
     deletedAt: { type: Date },
     restoredAt: { type: Date },
+    friends: [{ type: mongoose_2.Types.ObjectId, ref: "user" }]
 }, {
     timestamps: true,
     toObject: { virtuals: true },
@@ -81,3 +83,4 @@ userSchema.pre("save", async function () {
     }
 });
 exports.UserModel = mongoose_1.models.User || (0, mongoose_1.model)("User", userSchema);
+exports.UserModel.syncIndexes();

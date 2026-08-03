@@ -3,8 +3,8 @@ import { DatabaseRespository } from "./base.repostiory";
 import { UserModel } from './../model/user.model';
 
 
-export class UserRepository extends DatabaseRespository<IUser>{
-    constructor(){
+export class UserRepository extends DatabaseRespository<IUser> {
+    constructor() {
         super(UserModel)
     }
 }

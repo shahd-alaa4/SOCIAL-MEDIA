@@ -137,6 +137,42 @@ class RedisService {
             return 0;
         }
     };
+    FCM_key(userId) {
+        return `user:FCM:${userId}`;
+    }
+    async addFCM(userId, FCMToken) {
+        return await this.client.sAdd(this.FCM_key(userId), FCMToken);
+    }
+    async removeFCM(userId, FCMToken) {
+        return await this.client.sRem(this.FCM_key(userId), FCMToken);
+    }
+    async getFCMs(userId) {
+        return await this.client.sMembers(this.FCM_key(userId));
+    }
+    async hasFCMs(userId) {
+        return await this.client.sCard(this.FCM_key(userId));
+    }
+    async removeFCMUser(userId) {
+        return await this.client.del(this.FCM_key(userId));
+    }
+    socketKey(userId) {
+        return `user:sockets:${userId.toString()}`;
+    }
+    async addSocket(userId, socketId) {
+        return await this.client.sAdd(this.socketKey(userId), socketId);
+    }
+    async removeSocket(userId, socketId) {
+        return await this.client.sRem(this.socketKey(userId), socketId);
+    }
+    async getSocket(userId) {
+        return await this.client.sMembers(this.socketKey(userId));
+    }
+    async hasSocket(userId) {
+        return await this.client.sCard(this.socketKey(userId));
+    }
+    async removeUser(userId) {
+        return await this.client.del(this.socketKey(userId));
+    }
 }
 exports.RedisService = RedisService;
 exports.redisService = new RedisService();

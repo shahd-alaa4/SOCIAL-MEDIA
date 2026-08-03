@@ -1,4 +1,5 @@
-# /code/config/.env.development
-# /code/config/.env.production
+.env.development
+.env.production
 node_modules
-# uploads
+uploads
+src/config/social-media-1c1d0-firebase-adminsdk-fbsvc-3339dbc4e9.json

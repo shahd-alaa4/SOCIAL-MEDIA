@@ -1,6 +1,6 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.CLIENT_IDS = exports.ORIGINS = exports.REFRESH_TOKEN_EXPIRES_IN = exports.ACCESS_TOKEN_EXPIRES_IN = exports.SYSTEM_ACCESS_TOKEN_SIGNATURE = exports.SYSTEM_REFRESH_TOKEN_SIGNATURE = exports.USER_REFRESH_TOKEN_SIGNATURE = exports.USER_ACCESS_TOKEN_SIGNATURE = exports.ENC_SECRET_KEY = exports.IV_LENGTH = exports.SALT_ROUND = exports.FACEBOOK_LINK = exports.INSTRAGRAM_LINK = exports.TWITTER_LINK = exports.APPLICATION_NAME = exports.EMAIL_PASS = exports.EMAIL_USER = exports.REDIS_URI = exports.DB_URI = exports.PORT = void 0;
+exports.AWS_EXPIRES_IN = exports.AWS_SECRET_ACCESS_KEY = exports.AWS_ACCESS_KEY_ID = exports.AWS_BUCKET_NAME = exports.AWS_REGION = exports.CLIENT_IDS = exports.ORIGINS = exports.REFRESH_TOKEN_EXPIRES_IN = exports.ACCESS_TOKEN_EXPIRES_IN = exports.SYSTEM_ACCESS_TOKEN_SIGNATURE = exports.SYSTEM_REFRESH_TOKEN_SIGNATURE = exports.USER_REFRESH_TOKEN_SIGNATURE = exports.USER_ACCESS_TOKEN_SIGNATURE = exports.ENC_SECRET_KEY = exports.IV_LENGTH = exports.SALT_ROUND = exports.FACEBOOK_LINK = exports.INSTRAGRAM_LINK = exports.TWITTER_LINK = exports.APPLICATION_NAME = exports.EMAIL_PASS = exports.EMAIL_USER = exports.REDIS_URI = exports.DB_URI = exports.PORT = void 0;
 const node_path_1 = require("node:path");
 const dotenv_1 = require("dotenv");
 (0, dotenv_1.config)({ path: (0, node_path_1.resolve)(`./.env.${process.env.NODE_ENV}`) });
@@ -24,3 +24,8 @@ exports.ACCESS_TOKEN_EXPIRES_IN = parseInt(process.env.ACCESS_TOKEN_EXPIRES_IN ?
 exports.REFRESH_TOKEN_EXPIRES_IN = parseInt(process.env.REFRESH_TOKEN_EXPIRES_IN ?? "1800");
 exports.ORIGINS = (process.env.ORIGINS?.split(",") || []);
 exports.CLIENT_IDS = (process.env.CLIENT_IDS?.split(",") || []);
+exports.AWS_REGION = process.env.AWS_REGION;
+exports.AWS_BUCKET_NAME = process.env.AWS_BUCKET_NAME;
+exports.AWS_ACCESS_KEY_ID = process.env.AWS_ACCESS_KEY_ID;
+exports.AWS_SECRET_ACCESS_KEY = process.env.AWS_SECRET_ACCESS_KEY;
+exports.AWS_EXPIRES_IN = parseInt(process.env.AWS_EXPIRES_IN || "120");

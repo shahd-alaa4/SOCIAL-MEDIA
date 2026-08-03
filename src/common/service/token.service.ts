@@ -128,7 +128,7 @@ export class TokenService {
 
 
     decodeToken = async ({ token, tokenType = TokenTypeEnum.ACCESS }:
-        { token: string, tokenType: TokenTypeEnum }): Promise<{
+        { token: string, tokenType?: TokenTypeEnum }): Promise<{
             user: HydratedDocument<IUser>,
             decoded: JwtPayload
         }> => {
@@ -139,7 +139,7 @@ export class TokenService {
         }
 
         const [tokenApproach, signatureLevel] = decoded.aud;
-        if (tokenApproach == undefined || signatureLevel== undefined ) {
+        if (tokenApproach == undefined || signatureLevel == undefined) {
             throw new BadRequestException("Missing token audience")
         }
 
@@ -192,15 +192,15 @@ export class TokenService {
     }
 
 
- createRevokeToken = async ({ userId,jti, ttl }:{ userId:Types.ObjectId | string,jti:string, ttl:number }) => {
+    createRevokeToken = async ({ userId, jti, ttl }: { userId: Types.ObjectId | string, jti: string, ttl: number }) => {
 
-await this.redis.set({
-    key: this.redis.revokeTokenKey({ userId, jti }),
-    value: jti,
-    ttl
-})
+        await this.redis.set({
+            key: this.redis.revokeTokenKey({ userId, jti }),
+            value: jti,
+            ttl
+        })
 
-return;
-}
+        return;
+    }
 
 }

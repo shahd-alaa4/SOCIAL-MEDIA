@@ -24,7 +24,8 @@ exports.resetPassword = {
 exports.login = {
     body: exports.reSendConfirmEmail.body.safeExtend({
         email: general_validation_1.generalValidationFields.email,
-        password: general_validation_1.generalValidationFields.password
+        password: general_validation_1.generalValidationFields.password,
+        FCM: zod_1.z.string().optional()
     })
 };
 exports.signup = {

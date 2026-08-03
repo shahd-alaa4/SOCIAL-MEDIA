@@ -5,7 +5,7 @@ export type LoginDto = z.infer<typeof login.body>
 
 export type SignupDto = z.infer<typeof signup.body>
 
-export type reSendConfirmEmailDto = z.infer<typeof reSendConfirmEmail.body> 
+export type reSendConfirmEmailDto = z.infer<typeof reSendConfirmEmail.body>
 
 export type confirmEmailDto = z.infer<typeof confirmEmail.body>
 

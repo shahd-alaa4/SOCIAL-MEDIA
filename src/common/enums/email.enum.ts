@@ -1,5 +1,5 @@
-export enum EmailEnum{
+export enum EmailEnum {
 
-    CONFIRM_EMAIL="Confirm_Email",
-    FORGOT_PASSWORD="Forgot_Password",
+    CONFIRM_EMAIL = "Confirm_Email",
+    FORGOT_PASSWORD = "Forgot_Password",
 }

@@ -16,3 +16,5 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
 Object.defineProperty(exports, "__esModule", { value: true });
 __exportStar(require("./redis.service"), exports);
 __exportStar(require("./token.service"), exports);
+__exportStar(require("./s3.service"), exports);
+__exportStar(require("./notification.service"), exports);

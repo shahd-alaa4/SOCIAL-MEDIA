@@ -1,6 +1,6 @@
 import { FACEBOOK_LINK, INSTRAGRAM_LINK, TWITTER_LINK } from "../../../config/config";
 
-export const emailTemplate = ({ code, title } : { code:number, title:string}):string => {
+export const emailTemplate = ({ code, title }: { code: number, title: string }): string => {
     return `<!DOCTYPE html>
                 <html>
                 <head>

@@ -1,12 +1,12 @@
-export enum GenderEnum{
+export enum GenderEnum {
     MALE,
     FEMALE
 }
-export enum RoleEnum{
+export enum RoleEnum {
     USER,
     ADMIN
 }
-export enum ProviderEnum{
+export enum ProviderEnum {
     SYSTEM,
     GOOGLE
 }

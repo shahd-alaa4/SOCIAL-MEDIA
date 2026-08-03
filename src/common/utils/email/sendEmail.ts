@@ -4,7 +4,7 @@ import nodemailer from "nodemailer";
 
 export const sendEmail = async ({
   to, cc, bcc, subject, html, attachments = []
-}:Mail.Options) => {
+}: Mail.Options) => {
   const transporter = nodemailer.createTransport({
     service: "gmail",
     auth: {

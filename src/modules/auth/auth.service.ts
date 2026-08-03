@@ -4,28 +4,29 @@ import { BadRequestException, ConfllictException, NotfoundException } from "../.
 import { UserRepository } from './../../DB/repository/user.repository';
 import { generateHash, compareHash } from './../../common/utils/securtiy/index';
 import { emailEmitter, emailTemplate, sendEmail } from "../../common/utils/email";
-import { redisService, RedisService, TokenService } from "../../common/service";
+import { NotificationService, notificationService, redisService, RedisService, TokenService } from "../../common/service";
 import { EmailEnum, ProviderEnum } from "../../common/enums";
 import { createNumberOtp } from "../../common/utils/otp";
 import { ILoginResponse } from "./auth.entity";
 import { OAuth2Client, TokenPayload } from "google-auth-library";
-import { CLIENT_IDS } from "../../config/config";
 
 
 export class AuthenticationService {
   private readonly userRepository: UserRepository
   private readonly redis: RedisService
   private readonly tokenService: TokenService
+  private readonly notification: NotificationService
 
   constructor() {
     this.userRepository = new UserRepository()
     this.tokenService = new TokenService()
     this.redis = redisService
+    this.notification = notificationService
   }
-  public async login({ email, password }: LoginDto, issuer: string): Promise<ILoginResponse> {
+  public async login({ email, password, FCM }: LoginDto, issuer: string): Promise<ILoginResponse> {
 
     const user = await this.userRepository.findOne({
-      filter: { email, provider: ProviderEnum.SYSTEM, confirmEmail: { $exists: true } },
+      filter: { email, provider: ProviderEnum.SYSTEM, confirmEmail: { $exists: false } },
 
     })
 
@@ -53,10 +54,52 @@ export class AuthenticationService {
     if (! await compareHash({ plaintext: password, cipherText: user.password })) {
       throw new NotfoundException("Invalid login credentials");
     }
-    //   user.phone = await generatDecryption(user.phone)
+
+    if (FCM) {
+      await this.redis.addFCM(user._id, FCM)
+
+      const tokens = await this.redis.getFCMs(user._id)
+      if (tokens?.length) {
+        await this.notification.sendNotifications({ tokens, data: { title: "Login", body: `New Login at ${new Date()}` } })
+      }
+    }
+
     return await this.tokenService.createLoginCredentials(user, issuer)
   }
 
+
+  public async signup({ email, username, password, phone }: SignupDto): Promise<IUser> {
+    const checkUserExist = await this.userRepository.findOne({
+      filter: { email },
+      projection: "email",
+      options: { lean: false }
+    })
+    if (checkUserExist) throw new ConfllictException("Email exist")
+
+    const result = await this.userRepository.createOne({
+      data: {
+        email,
+        username,
+        password,
+        phone: phone as string,
+        provider: ProviderEnum.SYSTEM
+
+      }
+    })
+    if (!result) {
+      throw new BadRequestException("Fail")
+    }
+
+
+    this.sendEmailOtp({
+      email,
+      subject: EmailEnum.CONFIRM_EMAIL,
+      title: "Verify account"
+    })
+
+
+    return result.toJSON()
+  }
 
   private async sendEmailOtp({ title, subject, email }: { title: string, subject: EmailEnum, email: string }) {
     const blockOtpTTl = await this.redis.ttl(this.redis.otpBlokKey({ email, subject }))
@@ -100,42 +143,6 @@ export class AuthenticationService {
     return;
 
   }
-
-
-
-  public async signup({ email, username, password, phone }: SignupDto): Promise<IUser> {
-    const checkUserExist = await this.userRepository.findOne({
-      filter: { email },
-      projection: "email",
-      options: { lean: true }
-    })
-    if (checkUserExist) throw new ConfllictException("Email exist")
-
-    const result = await this.userRepository.createOne({
-      data: {
-        email,
-        username,
-        password,
-        phone: phone as string,
-        provider: ProviderEnum.SYSTEM
-
-      }
-    })
-    if (!result) {
-      throw new BadRequestException("Fail")
-    }
-
-
-    this.sendEmailOtp({
-      email,
-      subject: EmailEnum.CONFIRM_EMAIL,
-      title: "Verify account"
-    })
-
-
-    return result.toJSON()
-  }
-
 
   public async confirmEmail({ email, otp }: confirmEmailDto) {
 
@@ -200,14 +207,21 @@ export class AuthenticationService {
   private async verifyGoogleAccount(idToken: string): Promise<TokenPayload> {
     const client = new OAuth2Client();
 
+
     const ticket = await client.verifyIdToken({
-      idToken,
-      audience: CLIENT_IDS,
-    });
-    const payload = ticket.getPayload();
-    if (!payload?.email_verified) {
-      throw new BadRequestException("fail to verify by google")
-    }
+    idToken,
+    audience: process.env.CLIENT_IDS as string
+});
+
+if (!ticket) {
+    throw new BadRequestException("Google verification failed");
+}
+
+const payload = ticket.getPayload();
+
+if (!payload) {
+    throw new BadRequestException("Invalid Google payload");
+}
     return payload
 
     // في مشكله هنا مش عارفه ايه هي
@@ -275,7 +289,7 @@ export class AuthenticationService {
 
 
 
-  async requestForgotPasswordCode({ email }:reSendConfirmEmailDto) {
+  async requestForgotPasswordCode({ email }: reSendConfirmEmailDto) {
 
     const account = await this.userRepository.findOne({
 
@@ -294,9 +308,9 @@ export class AuthenticationService {
     return;
   };
 
-  async verifyForgotPasswordCode({ email, otp }:confirmEmailDto) {
+  async verifyForgotPasswordCode({ email, otp }: confirmEmailDto) {
 
-    const hashOtp = await this.redis.get(this.redis.otpKey({email,  subject:EmailEnum.FORGOT_PASSWORD}))
+    const hashOtp = await this.redis.get(this.redis.otpKey({ email, subject: EmailEnum.FORGOT_PASSWORD }))
     if (!hashOtp) {
       throw new NotfoundException("Expired otp");
     }
@@ -307,7 +321,7 @@ export class AuthenticationService {
     return;
   };
 
-  async resetForgotPasswordCode({ email, password, otp }:resetPasswordDto) {
+  async resetForgotPasswordCode({ email, password, otp }: resetPasswordDto) {
 
     await this.verifyForgotPasswordCode({ email, otp })
     const account = await this.userRepository.findOneAndUpdate({
@@ -325,7 +339,7 @@ export class AuthenticationService {
     }
 
     const otpKeys = await this.redis.keys(this.redis.otpKey({ email, subject: EmailEnum.FORGOT_PASSWORD }))
-    const tokenKeys = await this.redis.keys(this.redis.baseRevokeTokenKey(account._id ))
+    const tokenKeys = await this.redis.keys(this.redis.baseRevokeTokenKey(account._id))
     await this.redis.deleteKey([...otpKeys, ...tokenKeys])
     return;
   };

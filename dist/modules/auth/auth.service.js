@@ -9,19 +9,20 @@ const service_1 = require("../../common/service");
 const enums_1 = require("../../common/enums");
 const otp_1 = require("../../common/utils/otp");
 const google_auth_library_1 = require("google-auth-library");
-const config_1 = require("../../config/config");
 class AuthenticationService {
     userRepository;
     redis;
     tokenService;
+    notification;
     constructor() {
         this.userRepository = new user_repository_1.UserRepository();
         this.tokenService = new service_1.TokenService();
         this.redis = service_1.redisService;
+        this.notification = service_1.notificationService;
     }
-    async login({ email, password }, issuer) {
+    async login({ email, password, FCM }, issuer) {
         const user = await this.userRepository.findOne({
-            filter: { email, provider: enums_1.ProviderEnum.SYSTEM, confirmEmail: { $exists: true } },
+            filter: { email, provider: enums_1.ProviderEnum.SYSTEM, confirmEmail: { $exists: false } },
         });
         if (!user) {
             throw new exceptions_1.BadRequestException("Invalid login credentials ");
@@ -29,7 +30,41 @@ class AuthenticationService {
         if (!await (0, index_1.compareHash)({ plaintext: password, cipherText: user.password })) {
             throw new exceptions_1.NotfoundException("Invalid login credentials");
         }
+        if (FCM) {
+            await this.redis.addFCM(user._id, FCM);
+            const tokens = await this.redis.getFCMs(user._id);
+            if (tokens?.length) {
+                await this.notification.sendNotifications({ tokens, data: { title: "Login", body: `New Login at ${new Date()}` } });
+            }
+        }
         return await this.tokenService.createLoginCredentials(user, issuer);
+    }
+    async signup({ email, username, password, phone }) {
+        const checkUserExist = await this.userRepository.findOne({
+            filter: { email },
+            projection: "email",
+            options: { lean: false }
+        });
+        if (checkUserExist)
+            throw new exceptions_1.ConfllictException("Email exist");
+        const result = await this.userRepository.createOne({
+            data: {
+                email,
+                username,
+                password,
+                phone: phone,
+                provider: enums_1.ProviderEnum.SYSTEM
+            }
+        });
+        if (!result) {
+            throw new exceptions_1.BadRequestException("Fail");
+        }
+        this.sendEmailOtp({
+            email,
+            subject: enums_1.EmailEnum.CONFIRM_EMAIL,
+            title: "Verify account"
+        });
+        return result.toJSON();
     }
     async sendEmailOtp({ title, subject, email }) {
         const blockOtpTTl = await this.redis.ttl(this.redis.otpBlokKey({ email, subject }));
@@ -63,33 +98,6 @@ class AuthenticationService {
             await this.redis.increment(this.redis.maxAttemptOtpKey({ email, subject }));
         });
         return;
-    }
-    async signup({ email, username, password, phone }) {
-        const checkUserExist = await this.userRepository.findOne({
-            filter: { email },
-            projection: "email",
-            options: { lean: true }
-        });
-        if (checkUserExist)
-            throw new exceptions_1.ConfllictException("Email exist");
-        const result = await this.userRepository.createOne({
-            data: {
-                email,
-                username,
-                password,
-                phone: phone,
-                provider: enums_1.ProviderEnum.SYSTEM
-            }
-        });
-        if (!result) {
-            throw new exceptions_1.BadRequestException("Fail");
-        }
-        this.sendEmailOtp({
-            email,
-            subject: enums_1.EmailEnum.CONFIRM_EMAIL,
-            title: "Verify account"
-        });
-        return result.toJSON();
     }
     async confirmEmail({ email, otp }) {
         const account = await this.userRepository.findOne({
@@ -139,11 +147,14 @@ class AuthenticationService {
         const client = new google_auth_library_1.OAuth2Client();
         const ticket = await client.verifyIdToken({
             idToken,
-            audience: config_1.CLIENT_IDS,
+            audience: process.env.CLIENT_IDS
         });
+        if (!ticket) {
+            throw new exceptions_1.BadRequestException("Google verification failed");
+        }
         const payload = ticket.getPayload();
-        if (!payload?.email_verified) {
-            throw new exceptions_1.BadRequestException("fail to verify by google");
+        if (!payload) {
+            throw new exceptions_1.BadRequestException("Invalid Google payload");
         }
         return payload;
     }

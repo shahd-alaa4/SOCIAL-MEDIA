@@ -1,8 +1,8 @@
-export enum TokenTypeEnum{
+export enum TokenTypeEnum {
     ACCESS,
     REFRESH
 }
-export enum LogoutEnum{
+export enum LogoutEnum {
     ONLY,
     ALL
 }

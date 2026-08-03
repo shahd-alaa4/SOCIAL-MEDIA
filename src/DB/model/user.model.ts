@@ -2,6 +2,7 @@ import { HydratedDocument, model, models, Schema } from "mongoose";
 import { IUser } from "../../common/interfaces";
 import { GenderEnum, ProviderEnum, RoleEnum } from "../../common/enums";
 import { generateEncryption, generateHash } from "../../common/utils/securtiy";
+import { Types } from "mongoose";
 
 const userSchema = new Schema<IUser>({
     firstname: { type: String, required: true },
@@ -17,6 +18,7 @@ const userSchema = new Schema<IUser>({
     },
     profilePicture: { type: String },
     profileCoverPicture: { type: [String] },
+    
 
     gender: { type: Number, enum: GenderEnum, default: GenderEnum.MALE },
     role: { type: Number, enum: RoleEnum, default: RoleEnum.USER },
@@ -29,7 +31,9 @@ const userSchema = new Schema<IUser>({
     deletedAt: { type: Date },
     restoredAt: { type: Date },
 
- 
+    friends: [{ type: Types.ObjectId, ref: "user" }]
+
+
 
 }, {
     timestamps: true,
@@ -61,18 +65,18 @@ userSchema.pre(["findOne", "find"], function () {
 
 userSchema.pre(["updateOne", "findOneAndUpdate"], function () {
 
-const update = this.getUpdate() as HydratedDocument<IUser>
-if(update.restoredAt){
-    this.setUpdate({...update,$unset:{deletedAt:1}})
-            this.setQuery({ ...this.getQuery(), deletedAt: { $exists: true } })
+    const update = this.getUpdate() as HydratedDocument<IUser>
+    if (update.restoredAt) {
+        this.setUpdate({ ...update, $unset: { deletedAt: 1 } })
+        this.setQuery({ ...this.getQuery(), deletedAt: { $exists: true } })
 
-}
+    }
 
     const query = this.getQuery()
     if (query.paranoid === false) {
         this.setQuery({ ...query })
     } else {
-        this.setQuery({deletedAt: { $exists: false }, ...query})
+        this.setQuery({ deletedAt: { $exists: false }, ...query })
 
     }
 })
@@ -84,24 +88,25 @@ userSchema.pre(["deleteOne", "findOneAndDelete"], function () {
     if (query.setQuery === true) {
         this.setQuery({ ...query })
     } else {
-        this.setQuery({deletedAt: { $exists: true }, ...query})
+        this.setQuery({ deletedAt: { $exists: true }, ...query })
 
     }
 })
 
-userSchema.pre("save",async function (this:HydratedDocument<IUser> & {wasNew:boolean}) {
+userSchema.pre("save", async function (this: HydratedDocument<IUser> & { wasNew: boolean }) {
 
-    
-if(this.isModified("password")){
-    this.password=await generateHash({plaintext:this.password})
-}
 
-if(this.phone && this.isModified("phone")){
-    this.phone=await generateEncryption(this.phone)
-}
+    if (this.isModified("password")) {
+        this.password = await generateHash({ plaintext: this.password })
+    }
+
+    if (this.phone && this.isModified("phone")) {
+        this.phone = await generateEncryption(this.phone)
+    }
 
 })
 
 
 
 export const UserModel = models.User || model<IUser>("User", userSchema)
+UserModel.syncIndexes()

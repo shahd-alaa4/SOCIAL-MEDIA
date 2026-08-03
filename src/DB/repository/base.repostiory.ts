@@ -15,9 +15,10 @@ import {
     UpdateQuery,
     UpdateResult,
     UpdateWithAggregationPipeline,
-    UpdateOptions
+
 } from 'mongoose';
-import { IUser } from '../../common/interfaces';
+import { UpdateOptions } from 'mongodb'
+import { IPaginate } from '../../common/interfaces/pagination.interface';
 
 
 export abstract class DatabaseRespository<TRawDoc> {
@@ -46,12 +47,12 @@ export abstract class DatabaseRespository<TRawDoc> {
     }): Promise<HydratedDocument<TRawDoc> | HydratedDocument<TRawDoc>[]> {
         return await this.model.create(data as any, options)
 
-    } 
+    }
 
     async insertMany({
         data
     }: {
-        data:AnyKeys<TRawDoc>[],
+        data: AnyKeys<TRawDoc>[],
     }): Promise<HydratedDocument<TRawDoc>[]> {
         return await this.model.insertMany(data as any) as HydratedDocument<TRawDoc>[]
 
@@ -78,8 +79,8 @@ export abstract class DatabaseRespository<TRawDoc> {
 
         filter?: QueryFilter<TRawDoc>,
         projection?: ProjectionType<TRawDoc> | null | undefined,
-        options?: QueryOptions<TRawDoc> & { lean: false } | null | undefined
-    }): Promise<HydratedDocument<IUser> | null>
+        options?: QueryOptions<TRawDoc> & { lean?: false } | null | undefined
+    }): Promise<HydratedDocument<TRawDoc> | null>
 
 
     async findOne({
@@ -90,31 +91,32 @@ export abstract class DatabaseRespository<TRawDoc> {
 
         filter?: QueryFilter<TRawDoc>,
         projection?: ProjectionType<TRawDoc> | null | undefined,
-        options?: QueryOptions<TRawDoc> & { lean: true } | null | undefined
-    }): Promise<null | FlattenMaps<IUser>>
+        options?: QueryOptions<TRawDoc> & { lean?: true } | null | undefined
+    }): Promise<null | FlattenMaps<TRawDoc>>
 
-  
     async findOne({
         filter,
         projection,
         options
     }: {
-
         filter?: QueryFilter<TRawDoc>,
         projection?: ProjectionType<TRawDoc> | null | undefined,
-        options?: QueryOptions<TRawDoc> & { lean: false } | null | undefined
+        options?: QueryOptions<TRawDoc> | null | undefined
     }): Promise<any> {
-        const doc = this.model.findOne(filter, projection)
 
-        if (options?.populate) doc.populate(options.populate as PopulateOptions[]);
-        if (options?.lean) doc.lean(options.lean);
+        const doc = this.model.findOne(filter, projection);
 
-        return await doc.exec()
+        if (options?.populate)
+            doc.populate(options.populate as PopulateOptions[]);
+
+        if (options?.lean)
+            doc.lean(options.lean);
+
+        return await doc.exec();
     }
 
 
-
-      async find({
+    async find({
         filter,
         projection,
         options
@@ -122,14 +124,51 @@ export abstract class DatabaseRespository<TRawDoc> {
 
         filter?: QueryFilter<TRawDoc>,
         projection?: ProjectionType<TRawDoc> | null | undefined,
-        options?: QueryOptions<TRawDoc>  | null | undefined
+        options?: QueryOptions<TRawDoc> | null | undefined
     }): Promise<HydratedDocument<TRawDoc>[]> {
         const doc = this.model.find(filter, projection)
 
         if (options?.populate) doc.populate(options.populate as PopulateOptions[]);
         if (options?.lean) doc.lean(options.lean);
+        if (options?.skip) doc.skip(options.skip);
+        if (options?.limit) doc.limit(options.limit);
 
         return await doc.exec()
+    }
+
+
+    async paginate({
+        filter,
+        projection,
+        options = {},
+        page = 0,
+        size = 5
+    }: {
+
+        filter?: QueryFilter<TRawDoc>,
+        projection?: ProjectionType<TRawDoc> | null | undefined,
+        options?: QueryOptions<TRawDoc>,
+        page?: number | string | undefined,
+        size?: number | string | undefined
+    }): Promise<IPaginate<TRawDoc>> {
+        let count: number = -1
+        if (Number(page) > 0) {
+            page = parseInt(page as string);
+            size = parseInt(size as string);
+            options.skip = (page - 1) * size;
+            options.limit = size;
+            count = await this.model.countDocuments({ filter })
+        }
+
+        const docs = await this.find({ filter: filter || {}, projection, options })
+        return {
+            docs,
+            ...(Number(page) > 0 ? {
+                currentPage: page,
+                size,
+                pages: Math.ceil(count / parseInt(size as string))
+            } : {})
+        }
     }
 
 
@@ -142,7 +181,7 @@ export abstract class DatabaseRespository<TRawDoc> {
         _id?: Types.ObjectId,
         projection?: ProjectionType<TRawDoc> | null | undefined,
         options?: QueryOptions<TRawDoc> & { lean: false } | null | undefined
-    }): Promise<HydratedDocument<IUser> | null>
+    }): Promise<HydratedDocument<TRawDoc> | null>
 
     async findById({
         _id,
@@ -153,7 +192,7 @@ export abstract class DatabaseRespository<TRawDoc> {
         _id?: Types.ObjectId,
         projection?: ProjectionType<TRawDoc> | null | undefined,
         options?: QueryOptions<TRawDoc> & { lean: true } | null | undefined
-    }): Promise<null | FlattenMaps<IUser>>
+    }): Promise<null | FlattenMaps<TRawDoc>>
 
     async findById({
         _id,
@@ -175,19 +214,71 @@ export abstract class DatabaseRespository<TRawDoc> {
 
 
 
+    //     async findOneAndUpdate({
+    //         filter,
+    //         update,
+    //         options = { new: true },
+    //     populate = []
+    //     }: {
+
+    //         filter: QueryFilter<TRawDoc>,
+    //         update: UpdateQuery<TRawDoc>,
+    //         options?: QueryOptions<TRawDoc> | ReturnsNewDoc,
+    // populate?:PopulateOptions[]
+    //     }): Promise<HydratedDocument<TRawDoc> | null> {
+    //         if(Array.isArray(update)){
+    //             update.push({$set:{__v:{$add:["$__v",1]}}})
+    //             return await this.model.findOneAndUpdate(filter, update, {...options,updatePipeline:true})
+    //         }
+    //         return await this.model.findOneAndUpdate(filter, update, {...options.$incr:{__v:1}})
+
+    //     }
+
+
     async findOneAndUpdate({
         filter,
         update,
-        options = { new: true }
-    }: {
+        options = { new: true },
+        populate = []
 
+    }: {
         filter: QueryFilter<TRawDoc>,
         update: UpdateQuery<TRawDoc>,
-        options?: QueryOptions<TRawDoc> | ReturnsNewDoc
-    }): Promise<HydratedDocument<TRawDoc> | null> {
-        return await this.model.findOneAndUpdate(filter, {...update,$inc:{__v:1}}, options)
+        options?: QueryOptions<TRawDoc> | ReturnsNewDoc,
+        populate?: PopulateOptions[]
 
+    }): Promise<HydratedDocument<TRawDoc> | null> {
+
+        if (Array.isArray(update)) {
+            update.push({
+                $set: {
+                    __v: { $add: ["$__v", 1] }
+                }
+            });
+
+            return await this.model.findOneAndUpdate(
+                filter,
+                update,
+                {
+                    ...options,
+                    updatePipeline: true
+                }
+            ).populate(populate)
+        }
+
+        return await this.model.findOneAndUpdate(
+            filter,
+            update,
+            {
+                ...options,
+                $inc: {
+                    __v: 1
+                }
+            }
+        );
     }
+
+
 
     async findByIdAndUpdate({
         _id,
@@ -199,7 +290,7 @@ export abstract class DatabaseRespository<TRawDoc> {
         update: UpdateQuery<TRawDoc>,
         options?: QueryOptions<TRawDoc> | ReturnsNewDoc
     }): Promise<HydratedDocument<TRawDoc> | null> {
-        return await this.model.findByIdAndUpdate(_id, {...update,$inc:{__v:1}}, options)
+        return await this.model.findByIdAndUpdate(_id, update, options)
 
     }
 
@@ -215,7 +306,7 @@ export abstract class DatabaseRespository<TRawDoc> {
         update: UpdateQuery<TRawDoc> | UpdateWithAggregationPipeline,
         options?: UpdateOptions | null
     }): Promise<UpdateResult> {
-        return await this.model.updateOne(filter, {...update,$inc:{__v:1}}, options)
+        return await this.model.updateOne(filter, { ...update, $inc: { __v: 1 } }, options)
 
     }
 

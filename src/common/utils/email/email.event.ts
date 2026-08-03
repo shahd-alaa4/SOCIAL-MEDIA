@@ -6,7 +6,7 @@ export const emailEmitter = new EventEmitter()
 
 emailEmitter.on("sendEmail", async (fn) => {
     try {
-       await fn()
+        await fn()
     } catch (error) {
         console.log(`Fail to send user email ${error}`);
 

@@ -1,5 +1,5 @@
 import { ZodError, ZodType } from "zod"
-import { BadRequestException } from "../common/exceptions"
+import { BadRequestException, MapGraphQlError } from "../common/exceptions"
 import type { NextFunction, Request, Response } from "express"
 
 type KeyReqType = keyof Request
@@ -17,21 +17,55 @@ export const validation = (schema: SchemaType) => {
         const issues: IssuesType = []
         for (const key of Object.keys(schema) as KeyReqType[]) {
             if (!schema[key]) continue
+
+            if (req.file) {
+                req.body.file = req.file
+            }
+            if (req.files) {
+                req.body.files = req.files
+            }
+
             const validationResult = schema[key].safeParse(req[key])
 
-              if (!validationResult.success) {
+            if (!validationResult.success) {
                 const error = validationResult.error as ZodError
-                issues.push({key,issues:error.issues.map(issue=>{
-                    return{
-                        path:issue.path,
-                        message:issue.message
-                    }})})
-    }
+                issues.push({
+                    key, issues: error.issues.map(issue => {
+                        return {
+                            path: issue.path,
+                            message: issue.message
+                        }
+                    })
+                })
+            }
         }
 
         if (issues.length) {
-            throw new BadRequestException("validation Error",{issues})
+            throw new BadRequestException("validation Error", { issues })
         }
         next()
     }
+}
+
+export const GQLValidation = async<T>(schema: ZodType, args: T): Promise<boolean> => {
+    const validationResult = schema.safeParse(args)
+    if (!validationResult.success) {
+        throw MapGraphQlError(new BadRequestException("validation error", {
+            issues: validationResult.error.issues.map(issue => { return { path: issue.path, message: issue.message } })
+        }))
+
+    }
+    return true
+}
+
+
+export const SocketValidation = async<T>(schema: ZodType, args: T): Promise<boolean> => {
+    const validationResult = schema.safeParse(args)
+    if (!validationResult.success) {
+        throw new BadRequestException("validation error", {
+            issues: validationResult.error.issues.map(issue => { return { path: issue.path, message: issue.message } })
+        })
+
+    }
+    return true
 }
